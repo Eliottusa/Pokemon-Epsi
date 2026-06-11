@@ -1,20 +1,31 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# Diagramme de séquence — POST /api/v1/route
 
-# Run and deploy your AI Studio app
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client
+    participant API as FastAPI
+    participant Cache as Weather Cache
+    participant Meteo as Service Météo
+    participant Trafic as Service Trafic
 
-This contains everything you need to run your app locally.
+    Client->>API: POST /api/v1/route + token
+    alt Token invalide
+        API-->>Client: 401 Unauthorized
+    end
 
-View your app in AI Studio: https://ai.studio/apps/drive/15dYIGaI7LmTu5RALxoMNJMrq7Q_Eklvr
+    API->>Cache: city en cache ? (TTL 60s)
+    alt Cache MISS
+        API->>Meteo: fetch_external_weather(city)
+        alt Indisponible
+            API-->>Client: 503 Service Unavailable
+        end
+        Meteo-->>API: "Pluie"
+        API->>Cache: écriture
+    end
 
-## Run Locally
+    API->>Trafic: fetch_traffic_status(city)
+    Trafic-->>API: "Saturé"
 
-**Prerequisites:**  Node.js
-
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+    API-->>Client: 200 { transport, durée, météo, co2 }
+```
